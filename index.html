@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ChurchHub</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#14213d;--card:#f4f6fa;--line:#dfe4ee;--navy:#14284b;--gold:#c8982e;--mute:#58647c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--fg:#eef1f8;--card:#17223a;--line:#2a3754;--mute:#a7b1c7;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:0 16px 100px}h1,h2,h3{font-family:Georgia,serif;line-height:1.2;margin:18px 0 8px}h1{font-size:26px}h2{font-size:19px}h3{font-size:16px;margin:0}
+header{display:flex;justify-content:space-between;padding:12px 0;border-bottom:3px solid var(--gold)}
+.c{background:var(--card);border-radius:12px;padding:14px;margin:10px 0}.arch{background:var(--navy);color:#fff;border-radius:50% 50% 14px 14px/90px 90px 14px 14px;padding:48px 24px 20px;text-align:center;border-bottom:5px solid var(--gold)}
+small,.m{color:var(--mute)}.arch small{color:#e8d3a0}
+button,input,select,textarea{font:inherit;border-radius:9px;border:1px solid var(--line);padding:10px 12px;background:var(--bg);color:var(--fg);max-width:100%}input,select,textarea{width:100%;margin:4px 0}input[type=checkbox]{width:auto;margin-right:8px}
+button{cursor:pointer;font-weight:600}.p{background:var(--navy);color:#fff;border-color:var(--gold)}.r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{height:8px;background:var(--line);border-radius:8px;margin:6px 0}.bar i{display:block;height:100%;background:var(--gold);border-radius:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--navy);display:flex;justify-content:center;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}nav button{flex:1;max-width:104px;background:none;border:0;color:#cdd6ea;font-size:13px}nav .on{color:#f0c466}
+#t{position:fixed;left:16px;right:16px;bottom:80px;margin:auto;max-width:440px;background:var(--gold);color:#14213d;padding:12px;border-radius:10px;font-weight:600;display:none}
+</style></head><body><main id="app"></main><div id="t" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://xfwnzvjfpshdcvnxcsrf.supabase.co','sb_publishable_3lByLGP2P37M6L7_XvVjAQ_4Gze4MY_');
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),K=n=>'KSh '+Number(n).toLocaleString();
+const day=d=>new Date(d+'T12:00').toLocaleDateString('en-KE',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});
+let me=null,page='home',mode='login',churches=[];
+const toast=m=>{$('#t').textContent=m;$('#t').style.display='block';clearTimeout(window.tm);window.tm=setTimeout(()=>$('#t').style.display='none',3500)};
+const c=h=>`<div class="c">${h}</div>`,L=(a,e='Nothing here yet.')=>a&&a.length?a.join(''):e?c(e):'';
+const f=(n,h,b)=>`<form class="c" data-f="${n}">${h}<button class="p">${b}</button></form>`;
+const i=(n,l,t='text',x='')=>`<label>${l}<input name="${n}" type="${t}" required ${x}></label>`;
+const s=(n,l,o)=>`<label>${l}<select name="${n}">${o.map(x=>{x=Array.isArray(x)?x:[x,x];return `<option value="${esc(x[1])}">${esc(x[0])}</option>`}).join('')}</select></label>`;
+const ta=(l,n='text')=>`<label>${l}<textarea name="${n}" rows="3" required></textarea></label>`;
+const b=(t,a,v='',p='')=>`<button type="button" class="${p}" data-a="${a}" data-v="${esc(v)}">${t}</button>`;
+const bar=(a,t)=>t>0?`<div class="bar"><i style="width:${Math.min(100,a/t*100)}%"></i></div>`:'';
+const hid=(n,v)=>`<input type="hidden" name="${n}" value="${esc(v)}">`;
+const fin=()=>me.role!='member',adm=()=>me.role=='admin';
+const evc=x=>c(`<h3>${esc(x.title)}</h3><small>${day(x.date)}, ${esc(x.location)}</small><p>${x.ticket_price?K(x.ticket_price):'Free'}</p>`);
+const V={
+async home(){const[a,e]=await Promise.all([db.from('announcements').select('title,message').order('created_at',{ascending:false}).limit(3),db.from('events').select('*').gte('date',today()).order('date').limit(4)]);
+return `${L((a.data||[]).map(x=>c(`📣 <b>${esc(x.title)}</b><br>${esc(x.message)}`)),'')}<div class="arch"><small>Verse of the day</small><h2>“God is our refuge and strength, a very present help in trouble.”</h2><small>Psalm 46:1 (KJV)</small></div>${c('<h3>Daily devotion: Rest in His strength</h3><p>Name one burden you carried this week and hand it to God in prayer.</p>')}<div class="r">${b('Give','go','giving','p')}${b('Prayer request','go','grow')}${b('Check in','go','events')}</div><h2>Upcoming events</h2>${L((e.data||[]).map(evc))}`},
+async events(){const[e,t,a]=await Promise.all([db.from('events').select('*').order('date'),db.from('tickets').select('event_id,status').eq('user_id',me.id),db.from('attendance').select('event_id').eq('user_id',me.id)]);
+const T=Object.fromEntries((t.data||[]).map(x=>[x.event_id,x.status])),A=new Set((a.data||[]).map(x=>x.event_id));
+return `<h1>Events</h1>${L((e.data||[]).map(x=>c(`<h3>${esc(x.title)}</h3><small>${day(x.date)}, ${esc(x.location)}</small><p>${esc(x.description)}</p>${x.ticket_price?(T[x.id]?`<p>Ticket ${K(x.ticket_price)}: <b>${T[x.id]}</b></p>`:`<form data-f="ticket">${hid('eid',x.id)}${i('code','M-Pesa code for '+K(x.ticket_price))}<button class="p">Buy ticket</button></form>`):'<p>Free</p>'}<p>${A.has(x.id)?'✅ Checked in':b('Check in','checkin',x.id)}</p>`)))}`},
+async giving(){const[a,h]=await Promise.all([db.from('accounts').select('*').order('project_name'),db.from('giving_history').select('*').eq('user_id',me.id).order('date',{ascending:false})]);
+return `<h1>Giving</h1>${f('give',s('type','Giving to',['Tithe','Offering','Camp Meeting','Building'])+i('amount','Amount (KSh)','number','min="1"')+i('code','M-Pesa confirmation code','text','maxlength="12"'),'Record my gift')}<small>Send your gift by M-Pesa first, then enter the code. The treasurer confirms it.</small><h2>Where the money goes</h2>${L((a.data||[]).map(x=>c(`<h3>${esc(x.project_name)}</h3>${bar(x.collected_amount,x.target_amount)}${x.target_amount?'Target '+K(x.target_amount)+'<br>':''}Collected ${K(x.collected_amount)}<br>Used ${K(x.spent_amount)} <small>(${esc(x.used_for)})</small><br><b>Remaining ${K(x.remaining)}</b>`)))}<h2>My giving</h2>${L((h.data||[]).map(x=>c(`<b>${esc(x.type)} ${K(x.amount)}</b> <small>${day(x.date)}, ${x.status}</small>`)))}`},
+async grow(){const[p,l,s2]=await Promise.all([db.from('prayer_requests').select('*,prayer_support(count)').order('created_at',{ascending:false}).limit(20),db.from('lessons').select('*').order('week_start',{ascending:false}).limit(1),db.from('sermons').select('*').order('date',{ascending:false})]);
+const ls=(l.data||[])[0],cm=ls?(await db.from('lesson_comments').select('author_name,body').eq('lesson_id',ls.id).order('created_at')).data||[]:[];
+return `<h1>Grow</h1><h2>Sabbath School</h2>${ls?c(`<h3>${esc(ls.title)}</h3><p>${esc(ls.body)}</p>`)+cm.map(x=>c(`<b>${esc(x.author_name)}</b>: ${esc(x.body)}`)).join('')+f('comment',hid('lid',ls.id)+ta('Your comment','body'),'Post comment'):c('No lesson yet.')}<h2>Prayer chain</h2>${f('prayer',ta('Prayer request')+'<label><input type="checkbox" name="anon">Post anonymously</label>','Post request')}${L((p.data||[]).map(x=>c(`<p>${esc(x.request_text)}</p>${b(`🙏 I’m praying (${x.prayer_support?.[0]?.count||0})`,'pray',x.id)}`)))}<h2>Sermons</h2>${L((s2.data||[]).map(x=>c(`<h3>${esc(x.title)}</h3><small>${esc(x.pastor)}, ${day(x.date)}</small><p>${esc(x.summary)}</p>${x.media_url?`<a href="${esc(x.media_url)}">Listen</a>`:''}`)))}`},
+async more(){return `<h1>More</h1>${[['church','Church and leaders'],['library','Library'],['anon','Anonymous box'],['welfare','Welfare and visitation'],['testimonies','Testimonies'],...(fin()?[['admin','Admin panel']]:[])].map(([p,t])=>`<p>${b(t,'go',p)}</p>`).join('')}${b('Log out','logout')}`},
+async church(){const[ch,l,d]=await Promise.all([db.from('churches').select('*').eq('id',me.church_id).single(),db.from('leaders').select('*'),db.from('departments').select('*,leaders(name)')]);
+return `<h1>${esc(ch.data?.name)}</h1>${c(esc(ch.data?.location)+'<br>'+esc(ch.data?.service_times))}<h2>Leaders</h2>${L((l.data||[]).map(x=>c(`<h3>${esc(x.name)}</h3><small>${esc(x.role)}, ${esc(x.phone)}</small>`)))}<h2>Departments</h2>${L((d.data||[]).map(x=>c(`<h3>${esc(x.name)}</h3>${esc(x.description)}<br><small>Leader: ${esc(x.leaders?.name||'to be named')}</small>`)))}`},
+async library(){const[bk,ln]=await Promise.all([db.from('books').select('*').order('created_at',{ascending:false}),db.from('book_loans').select('id,book_id,user_id').is('returned_at',null)]);const out=Object.fromEntries((ln.data||[]).map(x=>[x.book_id,x]));
+return `<h1>Library</h1>${L((bk.data||[]).map(x=>{const o=out[x.id];return c(`<h3>${esc(x.title)}</h3><small>${esc(x.author)}</small><p>${o?(o.user_id==me.id?b('Return book','return',o.id):'Currently borrowed'):b('Borrow','borrow',x.id,'p')}</p>`)}))}`},
+async anon(){return `<h1>Anonymous box</h1><p class="m">Nothing that identifies you is saved with this message. Only your pastor can read it.</p>${f('anon',s('cat','Type',[['Message','message'],['Recommendation','recommendation'],['Prayer','prayer'],['Report misconduct','misconduct']])+ta('Message'),'Send anonymously')}`},
+async welfare(){return `<h1>Request a visit</h1>${f('welfare',i('name','Name')+s('reason','Reason',['Sick','Bereaved','Need help'])+i('loc','Location'),'Send request')}`},
+async testimonies(){const t=await db.from('testimonies').select('*').order('created_at',{ascending:false});return `<h1>Testimonies</h1>${f('test',ta('Share what God has done'),'Share')}${L((t.data||[]).map(x=>c(`${esc(x.body)}<br><small>${esc(x.author_name)}</small>`)))}`},
+async admin(){if(!fin())return V.home();const[g,t,ac]=await Promise.all([db.from('giving_history').select('*').eq('status','pending'),db.from('tickets').select('*,events(title)').eq('status','pending'),db.from('accounts').select('id,project_name')]);
+let h=`<h1>Admin panel</h1><h2>Gifts to confirm</h2>${L((g.data||[]).map(x=>c(`${esc(x.type)} ${K(x.amount)}, code <b>${esc(x.mpesa_code)}</b> ${b('Confirm','cgift',x.id,'p')}`)),'None waiting.')}<h2>Tickets to confirm</h2>${L((t.data||[]).map(x=>c(`${esc(x.events?.title)}, code <b>${esc(x.mpesa_code)}</b> ${b('Confirm','cticket',x.id,'p')}`)),'None waiting.')}${f('expense',s('acc','Account',(ac.data||[]).map(x=>[x.project_name,x.id]))+s('kind','Entry',[['Income','income'],['Expense','expense']])+i('amount','Amount (KSh)','number','min="1"')+i('text','Description'),'Record entry')}`;
+if(!adm())return h;const[m,w]=await Promise.all([db.from('anonymous_messages').select('*').eq('resolved',false).order('created_at',{ascending:false}),db.from('welfare_requests').select('*').eq('status','open')]);
+return h+`<h2>Anonymous messages</h2>${L((m.data||[]).map(x=>c(`<b>${esc(x.category)}</b> <small>${x.created_at}</small><p>${esc(x.message_text)}</p>${b('Mark resolved','resolve',x.id)}`)),'None open.')}<h2>Visitation requests</h2>${L((w.data||[]).map(x=>c(`${esc(x.name)}: ${esc(x.reason)}, ${esc(x.location)} ${b('Visited','visited',x.id)}`)),'None open.')}${f('announce',i('title','Title')+ta('Announcement to all members','message'),'Post announcement')}${f('event','<h3>Add event</h3>'+i('title','Title')+i('date','Date','date')+i('loc','Location')+i('desc','Description')+i('price','Ticket price (0 if free)','number','min="0" value="0"'),'Add event')}`}};
+async function render(){const a=$('#app');
+if(!me){if(!churches.length)churches=(await db.from('churches').select('id,name')).data||[];
+a.innerHTML=`<div class="arch" style="margin-top:20px"><h1>ChurchHub</h1><small>Your church family in your pocket</small></div>${mode=='login'?f('login',i('email','Email','email')+i('pw','Password','password'),'Log in')+`<p>${b('New here? Create an account','mode','signup')}</p>`:f('signup',i('name','Full name')+i('phone','Phone number','tel')+i('email','Email','email')+i('pw','Password (8+ characters)','password','minlength="8"')+s('church','Your church',churches.map(x=>[x.name,x.id])),'Sign up')+`<p>${b('Have an account? Log in','mode','login')}</p>`}`;return}
+a.innerHTML=`<header><b>${esc(me.church||'No church yet')}</b><small>${me.role}</small></header><p class="m">Loading…</p>`;
+let h;try{h=await V[page]()}catch(e){h=c('Something went wrong: '+esc(e.message))}
+a.innerHTML=`<header><b>${esc(me.church)}</b><small>${me.role}</small></header>${h}<nav>${[['home','Home'],['events','Events'],['giving','Giving'],['grow','Bible'],['more','More']].map(([p,t])=>b(t,'go',p,page==p?'on':'')).join('')}</nav>`}
+async function boot(){const{data:{session}}=await db.auth.getSession();me=null;if(session){const u=(await db.from('users').select('*').eq('id',session.user.id).single()).data;if(u){const ch=u.church_id?(await db.from('churches').select('name').eq('id',u.church_id).single()).data:null;me={...u,church:ch?.name}}}render()}
+const run=async(p,m)=>{const r=await p;if(r.error){toast(r.error.code=='23505'?'Already done.':r.error.message);return false}if(m)toast(m);return true};
+document.addEventListener('click',async e=>{const x=e.target.closest('[data-a]');if(!x)return;const a=x.dataset.a,v=x.dataset.v;let ok=true;
+if(a=='go'){page=v}else if(a=='mode'){mode=v}
+else if(a=='logout'){await db.auth.signOut();page='home';return boot()}
+else if(a=='checkin')ok=await run(db.from('attendance').insert({event_id:v,user_id:me.id}),'Checked in. Welcome!');
+else if(a=='pray')ok=await run(db.from('prayer_support').insert({prayer_id:v,user_id:me.id}),'Thank you for praying.');
+else if(a=='borrow')ok=await run(db.from('book_loans').insert({book_id:v,user_id:me.id}),'Borrowed.');
+else if(a=='return')ok=await run(db.from('book_loans').update({returned_at:new Date().toISOString()}).eq('id',v),'Returned.');
+else if(a=='cgift')ok=await run(db.from('giving_history').update({status:'confirmed'}).eq('id',v),'Gift confirmed and added to the account.');
+else if(a=='cticket')ok=await run(db.from('tickets').update({status:'confirmed'}).eq('id',v),'Ticket confirmed.');
+else if(a=='resolve')ok=await run(db.from('anonymous_messages').update({resolved:true,is_read:true}).eq('id',v),'Resolved.');
+else if(a=='visited')ok=await run(db.from('welfare_requests').update({status:'visited'}).eq('id',v),'Marked visited.');
+render()});
+document.addEventListener('submit',async e=>{e.preventDefault();const n=e.target.dataset.f,x=Object.fromEntries(new FormData(e.target)),u=me?.id,ch=me?.church_id;let ok=true;
+if(n=='login'){const r=await db.auth.signInWithPassword({email:x.email,password:x.pw});if(r.error)return toast(r.error.message);return boot()}
+if(n=='signup'){const r=await db.auth.signUp({email:x.email,password:x.pw,options:{data:{name:x.name,phone:x.phone,church_id:x.church}}});if(r.error)return toast(r.error.message);if(!r.data.session){toast('Check your email to confirm, then log in.');mode='login';return render()}return boot()}
+const q={give:()=>db.from('giving_history').insert({user_id:u,type:x.type,amount:+x.amount,mpesa_code:x.code.toUpperCase()}),
+ticket:()=>db.from('tickets').insert({event_id:x.eid,user_id:u,mpesa_code:x.code.toUpperCase()}),
+prayer:()=>db.from('prayer_requests').insert({church_id:ch,user_id:u,request_text:x.text,is_anonymous:!!x.anon}),
+comment:()=>db.from('lesson_comments').insert({lesson_id:x.lid,user_id:u,body:x.body}),
+test:()=>db.from('testimonies').insert({church_id:ch,user_id:u,body:x.text}),
+welfare:()=>db.from('welfare_requests').insert({church_id:ch,user_id:u,name:x.name,reason:x.reason,location:x.loc}),
+anon:()=>db.from('anonymous_messages').insert({church_id:ch,category:x.cat,message_text:x.text}),
+expense:()=>db.from('transactions').insert({account_id:x.acc,type:x.kind,amount:+x.amount,description:x.text}),
+announce:()=>db.from('announcements').insert({church_id:ch,title:x.title,message:x.message}),
+event:()=>db.from('events').insert({church_id:ch,title:x.title,date:x.date,location:x.loc,description:x.desc,ticket_price:+x.price})}[n];
+ok=await run(q(),n=='anon'?'Sent. Nothing identifies you.':n=='give'||n=='ticket'?'Saved. The treasurer will confirm it.':'Saved.');if(ok)render()});
+boot();
+</script></body></html>
